@@ -1,0 +1,16 @@
+{
+  "name": "無間麻雀 ～ もう一局",
+  "short_name": "無間麻雀",
+  "description": "同じ一局を打ち直しながら、指示どおりの結末を探す麻雀。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#33231a",
+  "theme_color": "#33231a",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

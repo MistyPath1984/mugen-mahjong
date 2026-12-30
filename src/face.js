@@ -1,7 +1,7 @@
 import { typeOf, isRed, tileName, HONOR_NAMES } from './tiles.js';
 const INK = '#1d2b3a', GREEN = '#13724a', RED = '#c22a22', BLUE = '#1f4f8f';
 const text = (s, x, y, size, color) =>
-`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="middle" font-weight="700" font-family="'Yu Mincho','YuMincho','Hiragino Mincho ProN',serif">${s}</text>`;
+`<text x="${x}" y="${y}" style="font-size:calc(${size}px / var(--text-zoom, 1))" fill="${color}" text-anchor="middle" font-weight="700" font-family="'Yu Mincho','YuMincho','Hiragino Mincho ProN',serif">${s}</text>`;
 const dot = (x, y, r, c) =>
 `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * 0.62}" fill="none" stroke="#fffdf4" stroke-width="${r * 0.2}"/>`;
 const [L, C, R] = [16, 30, 44];

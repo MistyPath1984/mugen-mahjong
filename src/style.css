@@ -3,6 +3,7 @@
 --sense: #6fe0ff; 
 --text: #f6eedb; --soft: #c4ae94; --line: #674b38; --accent: #f3bd4f; --red: #cf4530;
 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--wall-deep); color: var(--text); font: 16px/1.5 'Yu Gothic UI', 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; }

@@ -10,6 +10,7 @@ import { play as sound, setVolume, wake, unlock, hush, tap } from './sound.js';
 import { bgm, setBgmVolume } from './bgm.js';
 import { swallow } from './swallow.js';
 import { follow } from './hint.js';
+import { steadyText } from './textzoom.js';
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams();
 const KEY = 'mahjong.rules', PLAY_KEY = 'mahjong.play';
@@ -663,7 +664,8 @@ s.height = `${H}px`;
 s.setProperty('--mem', `${Math.min(50, ((H - 800 - 76) / 9 - 7) * 0.75).toFixed(1)}px`);
 s.transform = `translate(${(innerWidth - W * k) / 2}px, ${(innerHeight - H * k) / 2}px) scale(${k})`;
 }
-addEventListener('resize', fit);
+steadyText();
+addEventListener('resize', () => { steadyText(); fit(); });
 addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; }, true);
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, (e) => { if (type !== 'pointerdown' || e.pointerType === 'mouse') unlock(); }, { capture: true, passive: true });
 for (const type of ['click', 'contextmenu']) addEventListener(type, tap);

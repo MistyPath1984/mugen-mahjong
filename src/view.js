@@ -47,21 +47,27 @@ const ok = ui.discards.includes(id);
 return tileHtml(g.rules, id, `${cls} ${ok && ui.hint?.bad.includes(id) ? 'bad' : ''} ${ok && ui.hint?.tile === id ? 'lit' : ''} ${ok ? 'can' : ui.dim ? 'dim' : ''}`, ok ? `data-tile="${id}" role="button" tabindex="0"` : '');
 }).join('');
 }
+function declaringSeat(g, ui) {
+const s = ui.fresh ? g.lastDiscard?.seat ?? -1 : -1;
+return s >= 0 && g.players[s].stick && g.players[s].river.at(-1).riichi ? s : -1;
+}
+const potHtml = (g, ui) => `${(g.phase === 'end' ? g.result.kyotaku ?? g.kyotaku : g.kyotaku) - (declaringSeat(g, ui) >= 0 ? 1 : 0)}本`;
 export function tableHtml(g, me, ui) {
+const declaring = declaringSeat(g, ui);
 const seats = [0, 1, 2, 3].map((i) => {
 const s = (me + i) % 4, p = g.players[s];
 const won = g.phase === 'end' && !ui.fresh && g.result.wins?.some((w) => w.seat === s);
 return `<section class="seat s${i} ${won ? 'won' : ''}">
       <div class="river">${riverHtml(g, s, ui)}</div>
       <div class="line"><div class="hand">${handHtml(g, s, me, ui)}</div><div class="melds">${p.melds.slice().reverse().map((m) => meldHtml(g, m, s, ui.glow)).join('')}</div></div>
-      ${p.riichi && g.phase !== 'call' || p.ippatsu ? '<u class="stick"></u>' : ''}
+      ${p.stick && s !== declaring ? '<u class="stick"></u>' : ''}
     </section>`;
 }).join('');
 const scores = g.phase === 'end' ? g.result.before : g.scores;
 const drawing = ui.hold && g.phase === 'act' && g.drawn !== null;
 const plates = [0, 1, 2, 3].map((i) => {
 const s = (me + i) % 4;
-return `<div class="plate p${i} ${g.turn === s && g.phase === 'act' && !drawing ? 'on' : ''} ${s === g.dealer ? 'dealer' : ''}"><em>${WINDS[seatWind(g, s) - 27]}</em><span>${num(scores[s])}</span></div>`;
+return `<div class="plate p${i} ${g.turn === s && g.phase === 'act' && !drawing ? 'on' : ''} ${s === g.dealer ? 'dealer' : ''}"><em>${WINDS[seatWind(g, s) - 27]}</em><span>${num(scores[s] + (s === declaring ? 1000 : 0))}</span></div>`;
 }).join('');
 const names = [0, 1, 2, 3].map((i) => `<span class="name n${i}">${who(g, (me + i) % 4)}</span>`).join('');
 return `${seats}${names}<div class="center">${plates}<div class="info"><b>${kyokuName(g)}</b><span>${g.honba}本場</span><span class="left">残り<i>${String(remaining(g) + (drawing && !g.rinshan ? 1 : 0)).padStart(2, '\u2007')}</i></span></div></div>
@@ -70,11 +76,11 @@ return `${seats}${names}<div class="center">${plates}<div class="info"><b>${kyok
 function waitsHtml(g, me, ui) {
 const myTurn = g.turn === me && g.phase === 'act';
 let info = '';
-const w = ui.waits ?? (myTurn && g.drawn !== null && !ui.hold ? [] : myTurn ? waits(g, me, g.drawn) : waits(g, me));
+const w = ui.waits ?? (myTurn && ui.hold && g.drawn !== null ? waits(g, me, g.drawn) : myTurn ? [] : waits(g, me));
 if (w.length) {
 const seen = new Array(34).fill(0);
 const see = (id) => { seen[typeOf(id)]++; };
-g.players[me].hand.forEach(see);
+g.players[me].hand.filter((id) => !(myTurn && ui.hold && id === g.drawn)).forEach(see);
 doraIndicators(g).forEach(see);
 for (const p of g.players) { p.melds.forEach((m) => m.tiles.forEach(see)); p.river.filter((r) => r.by === null).forEach((r) => see(r.tile)); }
 info = `<h2>待ち${isFuriten(g, me, w) ? '<strong>フリテン</strong>' : ''}</h2><div class="waits ${w.length > 5 ? 'many' : ''}">${w.map((t) => `<span>${typeHtml(g.rules, t)}<i>${4 - seen[t]}枚</i></span>`).join('')}</div>`;
@@ -84,7 +90,7 @@ return info;
 export function sideHtml(g, me, ui) {
 const dora = Array.from({ length: 5 }, (_, i) => tileHtml(g.rules, doraIndicators(g)[i] ?? null)).join('');
 return `<h2>ドラ表示牌</h2><div class="dora">${dora}</div>
-    <h2>供託</h2><p class="pot">${g.phase === 'end' ? g.result.kyotaku ?? g.kyotaku : g.kyotaku}本</p>
+    <h2>供託</h2><p class="pot">${potHtml(g, ui)}</p>
     <div class="toggles">${[['noCall', '鳴きなし'], ['autoWin', '自動アガリ'], ['tsumogiri', 'ツモ切り']].map(([k, label]) => `<button data-toggle="${k}" aria-pressed="${!!ui.toggles[k]}">${label}</button>`).join('')}</div>
     <div class="info2">${waitsHtml(g, me, ui)}</div>`;
 }
@@ -93,7 +99,7 @@ const { puzzle, count, known, hard, laps: shown } = ui.loop;
 const strip = hard ? '' : wallStrip(g, known, ui.hold).map((s) =>
 `<span class="${s.past ? 'past' : ''} ${s.mine ? 'mine' : ''} ${s.next ? 'next' : ''}">${tileHtml(g.rules, s.tile)}</span>`).join('');
 return `<div class="goal"><div><b>${actTitle(puzzle, ui.loop.truth)}</b><span>「${goalText(puzzle.goal).replace('から', 'から<wbr>')}」</span>${shown ? `<small>${count}周目</small>` : ''}</div>${clockHtml(clockNow(g, puzzle, ui.hold))}</div>
-    <div class="indicators"><h2>ドラ表示牌</h2><div class="dora small">${doraIndicators(g).map((id) => tileHtml(g.rules, id)).join('')}</div><h2>供託</h2><p>${g.phase === 'end' ? g.result.kyotaku ?? g.kyotaku : g.kyotaku}本</p></div>
+    <div class="indicators"><h2>ドラ表示牌</h2><div class="dora small">${doraIndicators(g).map((id) => tileHtml(g.rules, id)).join('')}</div><h2>供託</h2><p>${potHtml(g, ui)}</p></div>
     ${hard ? '' : `<h2 class="memory">山の記憶<em>自分のツモ</em></h2><div class="strip">${strip}</div>`}
     <div class="info2">${waitsHtml(g, me, ui)}</div>`;
 }

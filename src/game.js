@@ -322,6 +322,7 @@ return drawRinshan(g, from);
 if (riichi) {
 g.scores[from] -= 1000;
 g.kyotaku++;
+g.players[from].stick = true;
 g.players[from].ippatsu = true;
 if (g.rules.suucha && g.players.every((p) => p.riichi)) return abort(g, '四家立直', SEATS);
 }

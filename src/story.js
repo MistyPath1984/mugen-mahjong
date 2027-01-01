@@ -189,6 +189,8 @@ clear: [`
 },
 };
 STORY.x = { intro: ['配牌は純正九蓮宝燈。\n1,000点でアガれ。'], talk: [] };
+STORY.x5 = { intro: ['オーラス。親は老人。\n流局させずにトップで終われ。'], talk: [] };
+export const LEFT = (n) => (n ? `老人：残りの${n > 1 ? '二つ' : 'ひとつ'}は狙っても来んぞ` : 'ママ：もう何も無いわよ……\nママ：AIもそう見積もってるわ\nママ：それでもやりたいなら、お好きにどうぞ');
 export const AFTER = 'また最初からだな';
 export const AGAIN = [`
 #radio
@@ -204,6 +206,6 @@ return at < 0 ? { text: line } : { name: line.slice(0, at), text: line.slice(at 
 });
 export function talkAt(id, n, count, after) {
 const said = STORY[id].talk.filter(([at, , , from = 1, to = Infinity]) => at === n && count >= from && count <= to).map(([, seat, text]) => ({ seat, text }));
-if (after && id !== 'e4-1' && id !== 'x' && n === 1 && count === 1) said.push({ seat: 3, text: AFTER });
+if (after && id !== 'e4-1' && !id.startsWith('x') && n === 1 && count === 1) said.push({ seat: 3, text: AFTER });
 return said;
 }

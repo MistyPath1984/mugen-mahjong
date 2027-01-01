@@ -1,6 +1,6 @@
 import { typeOf, isHonor, isYaochu, isRed, countTypes, doraOf } from './tiles.js';
 import { shanten } from './shanten.js';
-import { legal, doraIndicators, seatWind, roundWind, isClosed, remaining, fateNow } from './game.js';
+import { legal, act, ranking, doraIndicators, seatWind, roundWind, isClosed, remaining, fateNow } from './game.js';
 function seenCounts(g, seat) {
 const c = countTypes([...g.players[seat].hand, ...doraIndicators(g)]);
 for (const p of g.players) {
@@ -68,13 +68,26 @@ if (!isHonor(k)) keep += 0.6 * (4 - Math.abs((k % 9) - 4)) / 4;
 return { tile, sh, ukeire, score: -sh * 100 + ukeire - keep };
 });
 }
+function pointless(g, seat, win) {
+const before = ranking(g).indexOf(seat);
+if (seat === g.dealer || !before) return false;
+const h = structuredClone(g);
+act(h, seat, win);
+while (h.phase === 'call') { const s = [0, 1, 2, 3].find((i) => legal(h, i).length); act(h, s, legal(h, s).at(-1)); }
+return h.phase !== 'end' || ranking(h).indexOf(seat) >= before;
+}
+function hopeless(g, seat) {
+const order = ranking(g), at = order.indexOf(seat);
+return seat !== g.dealer && at > 0 && g.scores[order[at - 1]] - g.scores[seat] > 16000;
+}
 export function decide(g, seat) {
 const list = legal(g, seat);
 if (list.length <= 1) return list[0];
 const find = (t) => list.find((a) => a.t === t);
 const p = g.players[seat];
-if (find('tsumo')) return find('tsumo');
-if (find('ron')) return find('ron');
+const win = find('tsumo') ?? find('ron'), still = g.place && seat !== 0 && hopeless(g, seat);
+if (win && !(g.place && seat !== 0 && pointless(g, seat, win))) return win;
+if (g.phase === 'call' && (win || still)) return find('pass');
 const seen = seenCounts(g, seat), foes = fateNow(g) ? [] : threats(g, seat);
 if (g.phase === 'call') return decideCall(g, seat, list, seen, foes);
 if (find('kyuushu') && shanten(countTypes(p.hand)) >= 4) return find('kyuushu');
@@ -102,7 +115,7 @@ rated.sort((a, b) => b.score - a.score);
 }
 const pick = rated[0];
 const riichi = list.find((a) => a.riichi && a.tile === pick.tile);
-if (riichi && pick.ukeire > 0 && remaining(g) >= 4) return riichi;
+if (riichi && !still && pick.ukeire > 0 && remaining(g) >= 4) return riichi;
 const k = typeOf(pick.tile), red = isRed(g.rules, pick.tile);
 return discards.find((a) => a.tile === g.drawn && typeOf(a.tile) === k && isRed(g.rules, a.tile) === red)
 ?? discards.find((a) => a.tile === pick.tile);

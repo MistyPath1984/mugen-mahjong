@@ -1,6 +1,6 @@
 import { createGame, legal, act, remaining } from './game.js';
 import { decide } from './ai.js';
-import { typeOf, isRed } from './tiles.js';
+import { typeOf, isRed, HATSU } from './tiles.js';
 export const ME = 0;
 const FIRST = 52, LAST = 122;
 const CHUUREN = { first: 1, wall: [72,73,74,76,80,84,88,92,96,100,104,105,106,0,1,2,4,8,12,16,20,24,28,32,33,34,36,37,38,40,44,48,52,56,60,64,68,69,70,5,9,13,19,21,25,124,125,128,129,107,108,109,114,122,127,112,119,111,110,117,123,97,133,101,43,116,121,118,67,6,131,113,120,23,135,54,130,46,132,126,86,134,115,17,61,31,7,89,22,63,81,30,95,99,3,53,83,58,18,62,27,15,51,49,10,14,79,103,65,39,26,42,98,82,71,35,29,55,87,78,59,91,77,47,57,41,75,102,11,90,85,45,94,93,66,50] };
@@ -21,6 +21,22 @@ truth: { title: '終局', goal: { draw: 'noten' }, answer: 'd133 d33 d39 d100 d7
 ];
 export const EXTRA = { id: 'x', act: '番外', extra: true, time: '0:00', deal: { first: 1, kyoku: 0, wall: [109,125,95,10,85,44,6,91,107,96,90,27,118,134,21,56,38,67,89,7,116,45,66,13,39,76,98,25,64,122,112,74,26,61,49,126,52,115,117,0,1,2,4,8,12,17,20,24,28,32,33,34,110,78,3,31,48,68,82,97,69,72,111,104,51,100,15,29,84,40,88,59,119,121,5,23,80,128,60,87,75,71,114,106,63,35,37,53,103,102,131,50,81,70,129,42,36,22,30,47,124,57,92,79,113,19,105,83,94,127,11,16,65,9,101,77,120,46,62,108,93,99,132,135,14,18,123,86,58,55,43,133,54,130,73,41] }, goal: { exact: 1000 },
 answer: 'd28 pass d1 d34 d33 pass d0 pass d32 d2 d97 d4 d87 d42 pass chi:20,29 d104 d106 pass d105 ron' };
+export const EXTRA2 = { id: 'x5', act: '番外二', extra: true, time: '0:00', seed: 11000021, deal: { first: 0, kyoku: 3, scores: [27000, 23300, 20000, 29700], place: true }, goal: { top: true },
+answer: 'd39 d75 d128 d122 d109 d130 d28 d134 d5 d8 d10 d102 r41 ron',
+wins: [{ id: 'closed', name: '門前', answer: 'd39 d75 d128 d122 d109 d130 d28 d134 d5 d8 d10 d102 r41 ron' },
+{ id: 'quick', name: '速攻', answer: 'd39 d75 d122 d62 d85 d109 d70 pon:128,130 d93 d134 d95 chi:83,87 d5 d32 d23 d117 d2 ron' },
+{ id: 'others', name: '漁夫の利' }, { id: 'feat', name: '離れ業' }] };
+export function winsShown(wins, got) {
+const basics = wins.filter((w) => w.answer).every((w) => got.includes(w.id));
+return got.length ? wins.filter((w) => basics || w.answer || got.includes(w.id)) : [];
+}
+export const winsLeft = (wins, got) => (wins.every((w) => !w.answer || got.includes(w.id)) ? wins.filter((w) => !got.includes(w.id)).length : 0);
+export function winOf(g, wins) {
+const melds = g.players[ME].melds.filter((m) => m.type !== 'ankan');
+const id = !g.result.wins.some((w) => w.seat === ME) ? 'others' : !melds.length ? 'closed' : melds.some((m) => m.type !== 'chi' && typeOf(m.tiles[0]) === HATSU) ? 'quick' : 'feat';
+return wins.find((w) => w.id === id);
+}
+export const EXTRAS = [EXTRA, EXTRA2];
 export const minutes = (time) => { const [h, m] = time.split(':').map(Number); return (h || 24) * 60 + m; };
 export function clockNow(g, puzzle, hold = false) {
 if (puzzle.extra) return minutes(puzzle.time);
@@ -30,11 +46,12 @@ return from + (to - from) * (1 - left / (LAST - FIRST));
 }
 export const CAST = ['あなた', '社長', 'ママ', '老人'];
 const ORDER = [...CAST.slice(0, 3), 'じじい'];
-export const goalText = (goal) => (goal.draw ? 'テンパイで流せ'
+export const goalText = (goal) => (goal.top ? '流局させずにトップで終われ' : goal.draw ? 'テンパイで流せ'
 : goal.who ? `${ORDER[goal.who]}にアガらせろ`
 : goal.from ? `${ORDER[goal.from]}から${goal.mangan ? '満貫以上を' : ''}ロンしろ`
 : `${goal.exact ? `${goal.exact.toLocaleString('ja-JP')}点で` : ''}${goal.haneman ? '跳満以上で' : goal.mangan ? '満貫以上で' : ''}${goal.tsumo ? 'ツモで' : ''}アガれ`);
 export function goalMet(g, goal) {
+if (goal.top) return g.phase === 'end' && !!g.result.wins && !g.result.keep && g.scores.every((s, i) => i === ME || s < g.scores[ME]);
 if (goal.draw) return g.phase === 'end' && g.result.type === 'draw' && (goal.draw === true || g.result.shown.includes(ME) === (goal.draw === 'tenpai'));
 return g.phase === 'end' && (g.result.wins ?? []).some((w) => w.seat === (goal.who ?? ME)
 && (!goal.mangan || w.base >= 2000)
@@ -81,7 +98,7 @@ const i = FIRST + k;
 return {
 tile: known.has(i) ? g.wall[i] : null,
 past: i < next || i >= LAST - g.kans,
-next: i === next,
+now: i === next - 1,
 mine: i >= next && i < LAST - g.kans && (taker + i - next) % 4 === ME,
 };
 });

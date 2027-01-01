@@ -126,6 +126,7 @@ legend { padding: 0 8px; color: var(--accent); font-weight: 700; }
 .entry ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); } .entry li { border-bottom: 1px solid var(--line); }
 .entry li button { display: grid; grid-template-columns: 14em 1fr 3.5em; gap: 8px; align-items: baseline; width: 100%; padding: 10px 6px; border: 0; border-radius: 0; background: none; text-align: left; }
 .entry li button:hover:not(:disabled) { background: var(--wall-deep); } .entry li b { font: 700 18px 'Yu Mincho', serif; white-space: nowrap; } .entry li i { text-align: right; color: var(--accent); }
+.entry .wins { grid-column: 1 / -1; display: flex; font-style: normal; font-size: 14px; line-height: 1.5; color: var(--accent); } .wins u { width: 5.4em; text-decoration: none; white-space: nowrap; } .wins .yet, .wins .head { color: var(--soft); } .wins .head { width: auto; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 26px; } .foot [role=group] { display: flex; align-items: center; gap: 6px; } .foot em, .foot label { color: var(--soft); }
 .foot [data-erase] { margin-left: auto; } .foot [role=group], .foot label:first-of-type { margin-right: auto; }
 .foot label { display: flex; align-items: center; gap: 10px; } .foot input { width: 110px; accent-color: var(--accent); }
@@ -173,12 +174,13 @@ button.round { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 .strip { display: grid; grid-template-columns: repeat(8, 24px); gap: 2px 8px; margin-bottom: 8px; }
 .strip span { height: 35px; border-bottom: 3px solid transparent; } .strip .tile { --w: 24px; }
 .strip .back { opacity: .35; } .strip .past { opacity: .6; }
-.strip .mine { border-color: var(--accent); } .strip .next .tile { outline: 2px solid var(--text); }
+.strip .mine { border-color: var(--accent); } .strip .now { position: relative; opacity: 1; } .strip .now::after { content: ''; position: absolute; inset: 0; border-radius: 3px; outline: 2px solid var(--text); }
 .looping #overlay { place-items: start center; } .looping .sheet { margin-top: 24px; max-height: 752px; } 
 .log { margin: 0 auto 14px; border-collapse: collapse; } .log th { padding: 2px 20px 2px 0; font-weight: 400; color: var(--soft); } .log td { text-align: left; }
 .loop h3 { margin: 0 0 8px; font-size: 15px; font-weight: 400; color: var(--soft); }
 .loop div.back { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 20px; }
 .loop div.back button { padding: 3px; line-height: 0; background: none; } .loop div.back .tile { --w: 34px; }
+.win { margin: 0 0 14px; font: 700 24px/1.4 'Yu Mincho', serif; color: var(--accent); } .win b, .win strong { display: block; } .win strong { font-size: 42px; color: var(--text); }
 .answer { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 6px 3px; margin-top: 18px; } .answer .tile { --w: 30px; }
 .answer > span { display: grid; justify-items: center; } .answer em { height: 18px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .answer .act { padding: 0 8px; } .answer .act em { color: var(--accent); font-weight: 700; }
@@ -231,7 +233,7 @@ span.step { display: inline-block; }
 .tall #overlay { inset: 0; } .tall .sheet { width: 880px; max-height: calc(100% - 48px); padding: 30px 24px; font-size: 26px; } .tall #overlay button { font-size: 28px; }
 .tall .win h2 { font-size: 34px; } .tall .shown .tile { --w: 50px; } .tall .shown .meld .tile { --w: 42px; } .tall .doras .tile { --w: 42px; } .tall .yaku { width: 780px; } .tall .size { font-size: 30px; } .tall .size:not(.mangan, .yakuman) b { font-size: 48px; }
 .tall .points { font-size: 28px; } .tall .points td { min-width: 5.6em; } .tall .points td.rank { min-width: 4em; } .tall .rank i { font-size: 22px; } .tall .reason { font-size: 46px; } .tall .loop h3 { font-size: 26px; }
-.tall .loop div.back { gap: 10px; } .tall .loop div.back .tile { --w: 62px; } .tall .answer .tile { --w: 46px; } .tall .answer em { height: 28px; font-size: 20px; line-height: 28px; } .tall .menu { flex-wrap: wrap; }
+.tall .loop div.back { gap: 10px; } .tall .loop div.back .tile { --w: 62px; } .tall .answer .tile { --w: 46px; } .tall .answer em { height: 28px; font-size: 20px; line-height: 28px; } .tall .menu { flex-wrap: wrap; } .tall .win { font-size: 36px; } .tall .win strong { font-size: 60px; }
 .tall .scene .face { left: 250px; top: 70px; } .tall .scene .photo { left: 300px; top: 170px; } .tall .page { left: 50px; top: 540px; width: 800px; height: calc(100% - 600px); } .tall .page h2 { font-size: 36px; } .tall .lines p { font-size: 34px; } .tall .turn { left: 116px; } .tall .turn .main { min-width: 300px; } .tall .turn button { min-height: 84px; }
 .tall .roll h2 { font-size: 60px; } .tall .roll h2 small { font-size: 38px; } .tall .roll dl { font-size: 30px; } .tall .roll .hint { font-size: 24px; }
 .tall .sense { font-size: 34px; } .tall .call.start { font-size: 36px; }

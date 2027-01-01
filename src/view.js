@@ -1,6 +1,6 @@
 import { typeOf } from './tiles.js';
 import { tileHtml, typeHtml } from './face.js';
-import { wallStrip, goalText, playAnswer, minutes, clockNow, CAST, PUZZLES, EXTRA } from './loop.js';
+import { wallStrip, goalText, playAnswer, minutes, clockNow, CAST, PUZZLES, EXTRAS, winsShown } from './loop.js';
 import { doraIndicators, uraIndicators, remaining, waits, isFuriten, seatWind, ranking } from './game.js';
 const WINDS = '東南西北';
 export const NAMES = ['あなた', 'CPU1', 'CPU2', 'CPU3'];
@@ -97,7 +97,7 @@ return `<h2>ドラ表示牌</h2><div class="dora">${dora}</div>
 export function loopSideHtml(g, me, ui) {
 const { puzzle, count, known, hard, laps: shown } = ui.loop;
 const strip = hard ? '' : wallStrip(g, known, ui.hold).map((s) =>
-`<span class="${s.past ? 'past' : ''} ${s.mine ? 'mine' : ''} ${s.next ? 'next' : ''}">${tileHtml(g.rules, s.tile)}</span>`).join('');
+`<span class="${s.past ? 'past' : ''} ${s.mine ? 'mine' : ''} ${s.now ? 'now' : ''}">${tileHtml(g.rules, s.tile)}</span>`).join('');
 return `<div class="goal"><div><b>${actTitle(puzzle, ui.loop.truth)}</b><span>「${goalText(puzzle.goal).replace('から', 'から<wbr>')}」</span>${shown ? `<small>${count}周目</small>` : ''}</div>${clockHtml(clockNow(g, puzzle, ui.hold))}</div>
     <div class="indicators"><h2>ドラ表示牌</h2><div class="dora small">${doraIndicators(g).map((id) => tileHtml(g.rules, id)).join('')}</div><h2>供託</h2><p>${potHtml(g, ui)}</p></div>
     ${hard ? '' : `<h2 class="memory">山の記憶<em>自分のツモ</em></h2><div class="strip">${strip}</div>`}
@@ -136,9 +136,10 @@ const at = typeof time === 'number' ? time : minutes(time);
 root.querySelector('.hour').style.rotate = `${at * 0.5}deg`;
 root.querySelector('.minute').style.rotate = `${at * 6}deg`;
 }
+export const winsHtml = (p, got = []) => (p.wins && got.length ? `<em class="wins"><u class="head">結末：</u>${winsShown(p.wins, got).map((w) => (got.includes(w.id) ? `<u>${w.name}</u>` : '<u class="yet">？？</u>')).join('')}</em>` : '');
 export const titleHtml = ({ record, reached, best, bestKey, level, volume, bgm, fresh, extra, all, laps: shown }) => `<div class="face">${clockHtml(best.dawn ? 1440 : minutes(PUZZLES[reached].time))}</div>
   <div class="entry"><h1>無間麻雀<small>～ もう一局</small></h1>
-    ${fresh && !all ? '' : `<ol>${PUZZLES.slice(0, reached + 1).map((p, i) => `<li><button data-loop="${i}" data-time="${p.truth && best.dawn ? '0:00' : p.time}"><b>${padTime(actName(p, p.truth && best.dawn ? '0:00' : p.time, best.ended))}</b><span>${goalText(p.goal)}</span><i>${shown && best[bestKey(p)] ? laps(best[bestKey(p)]) : ''}</i></button></li>`).join('')}${extra ? `<li><button data-loop="${PUZZLES.length}" data-time="0:00"><b>${actName(EXTRA)}</b><span>${goalText(EXTRA.goal)}</span><i>${best[bestKey(EXTRA)] ? laps(best[bestKey(EXTRA)]) : ''}</i></button></li>` : ''}</ol>`}
+    ${fresh && !all ? '' : `<ol>${PUZZLES.slice(0, reached + 1).map((p, i) => `<li><button data-loop="${i}" data-time="${p.truth && best.dawn ? '0:00' : p.time}"><b>${padTime(actName(p, p.truth && best.dawn ? '0:00' : p.time, best.ended))}</b><span>${goalText(p.goal)}</span><i>${shown && best[bestKey(p)] ? laps(best[bestKey(p)]) : ''}</i></button></li>`).join('')}${EXTRAS.slice(0, extra).map((p, i) => `<li><button data-loop="${PUZZLES.length + i}" data-time="0:00"><b>${actName(p)}</b><span>${goalText(p.goal)}</span><i>${best[bestKey(p)] ? laps(best[bestKey(p)]) : ''}</i>${winsHtml(p, best.wins)}</button></li>`).join('')}</ol>`}
     <div class="foot"><button class="main" data-loop="${reached}">${fresh ? 'はじめる' : 'つづける'}</button><button class="quiet" data-rule>ルール</button>${record ? '<button class="quiet" data-record>結果</button>' : ''}<button class="quiet" data-erase ${fresh ? 'disabled' : ''}>データクリア</button>
       <span role="group" aria-label="難易度"><em>難易度</em>${[['easy', 'イージー'], ['normal', 'ノーマル'], ['pro', 'プロ']].map(([v, label]) => `<button data-level="${v}" aria-pressed="${level === v}">${label}</button>`).join('')}<button class="quiet round" data-help aria-label="難易度の説明">？</button></span>
       <label>BGM<input type="range" data-bgm min="0" max="100" step="5" value="${bgm}"></label>
@@ -172,10 +173,11 @@ export const sceneHtml = (time, head) => `<div class="scene" data-page><div clas
   <div class="page"><h2>${head}</h2><div class="lines" aria-live="polite"></div><div class="turn"><button class="main" data-page></button><button class="quiet" data-skip>飛ばす</button></div></div></div>`;
 export const linesHtml = (lines) => lines.filter((l) => l.text).map(({ name, text }) => (name
 ? `<p class="says${name === '声' ? ' voice' : ''}"><b>${name}</b><span>「${text.replace(/。$/, '')}」</span></p>` : `<p><span>${text}</span></p>`)).join('');
-export function loopEndHtml(g, { laps: shown, puzzle, truth, log, points, ending, final, answer }) {
+export function loopEndHtml(g, { laps: shown, puzzle, truth, log, points, ending, final, win, answer }) {
 const rows = log.slice(-6).map(([n, text]) => `<tr>${shown ? `<th>${laps(n)}目</th>` : ''}<td>${text}</td></tr>`).join('');
 return `<div class="sheet loop"><p class="where">${actName(puzzle, ending === 'truth' ? '0:00' : puzzle.time, truth)}</p>
     <h2 class="reason">${ending ? `${shown ? `${log.at(-1)[0]}周で` : ''}${ending === 'truth' ? '終局！' : '突破'}` : '時が戻る'}</h2>
+    ${win ? `<p class="win"><b>${win.name}</b>${win.answer ? '' : '<strong>すごい！！！！</strong>'}</p>` : ''}
     <table class="log">${rows}</table>
     ${ending ? '' : `<h3>この牌を切る前に戻る</h3><div class="back">${points.map((p) => `<button data-back="${p.index}">${tileHtml(g.rules, p.tile)}</button>`).join('')}</div>`}
     <div class="menu">${final ? '' : '<button class="quiet" data-title>幕を選ぶ</button>'}${answer ? `<button class="quiet" data-answer aria-pressed="false">${answer}</button>` : ''}${ending ? `<button class="main" data-forward>${puzzle.extra ? 'タイトルへ' : 'つづきへ'}</button>` : '<button class="main" data-back="0">配牌から もう一局</button>'}</div></div>`;

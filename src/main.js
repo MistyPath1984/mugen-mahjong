@@ -2,9 +2,9 @@ import { RULE_GROUPS, RULE_ITEMS, MLEAGUE, makeRules } from './rules.js';
 import { createGame, legal, act, nextHand, waits } from './game.js';
 import { decide } from './ai.js';
 import { tileHtml } from './face.js';
-import { PUZZLES, EXTRA, FATE, minutes, encode, sameMove, goalMet, clockNow, newLoop, carryOf, usualCarry, rewind, backPoints, seenSpots } from './loop.js';
+import { PUZZLES, EXTRAS, FATE, minutes, encode, sameMove, goalMet, winOf, winsLeft, clockNow, newLoop, carryOf, usualCarry, rewind, backPoints, seenSpots } from './loop.js';
 import { tableHtml, sideHtml, loopSideHtml, loopEndHtml, titleHtml, sceneHtml, linesHtml, setClock, actName, answerHtml, creditsHtml, photoHtml, eraseHtml, quitHtml, helpHtml, ruleHtml, resultLine, resultHtml, finalHtml, kyokuName, who, CALLS } from './view.js';
-import { STORY, parse, talkAt, AGAIN } from './story.js';
+import { STORY, parse, talkAt, AGAIN, LEFT } from './story.js';
 import { CARD_W, CARD_H, LEVELS, cardRows, cardTotal, cardSvg, toPng } from './card.js';
 import { play as sound, setVolume, wake, unlock, hush, tap } from './sound.js';
 import { bgm, setBgmVolume } from './bgm.js';
@@ -83,6 +83,7 @@ let skip = null;
 let picked = null, touch = false;
 let riichiMode = false, choices = [], hovered = null, cueTimers = [];
 const toggles = { noCall: false, autoWin: false, tsumogiri: false };
+let dama = false;
 function start() {
 wake();
 loop = null;
@@ -119,9 +120,11 @@ const knowsRewind = () => !!best.rewound || Object.entries(best).some(([k, v]) =
 const showsLaps = () => knowsRewind() || !!best.ended;
 const reached = () => (query.has('all') ? PUZZLES.length - 1
 : Math.min(PUZZLES.length - 1, Math.max(best.reached ?? 0, ...PUZZLES.map((p, i) => (best[p.id] || best[`hard:${p.id}`] || best[`easy:${p.id}`] ? i + 1 : 0)))));
+const extrasOpen = () => (query.has('all') ? EXTRAS.length : !best.dawn ? 0
+: Math.min(EXTRAS.length, 1 + Math.max(best.extra ?? 0, ...EXTRAS.map((p, i) => (['', 'hard:', 'easy:'].some((k) => best[k + p.id]) ? i + 1 : 0)))));
 const hasRecord = (level) => !!best[bestKey({ id: 'truth' }, level)];
 function renderTitle() {
-$('title').innerHTML = titleHtml({ record: hasRecord(prefs.level), reached: reached(), best, bestKey, level: prefs.level, volume: prefs.volume, bgm: prefs.bgm, extra: query.has('all') || !!best.dawn, fresh: !Object.keys(best).length, all: query.has('all'), laps: showsLaps() });
+$('title').innerHTML = titleHtml({ record: hasRecord(prefs.level), reached: reached(), best, bestKey, level: prefs.level, volume: prefs.volume, bgm: prefs.bgm, extra: extrasOpen(), fresh: !Object.keys(best).length, all: query.has('all'), laps: showsLaps() });
 }
 $('title').addEventListener('click', (e) => {
 if (e.target.dataset.erase !== undefined) { askErase(false); return; }
@@ -178,7 +181,7 @@ setTimeout(() => $('title').classList.remove('arriving'), 1700);
 }
 function enterLoop(index) {
 wake();
-const puzzle = PUZZLES[index] ?? EXTRA;
+const puzzle = PUZZLES[index] ?? EXTRAS[index - PUZZLES.length];
 loop = { index, puzzle, count: 1, known: new Set(), log: [], carry: puzzle.extra ? {} : best.carry?.[index] ?? usualCarry(index), truth: !!puzzle.truth && !!best.ended, level: prefs.level, hard: prefs.level === 'pro', peeked: freeHint, hints: HINTS, laps: showsLaps() };
 if (puzzle.truth && !loop.truth && !knowsRewind()) loop.carry = { ...loop.carry, fate: FATE };
 loop.lines = [aim().answer.split(' ')];
@@ -186,7 +189,8 @@ open(newLoop(puzzle, loop.carry));
 stage = { hold: true };
 render();
 bgm('night');
-showScene(story().intro, puzzle.time, () => { $('overlay').hidden = true; bgm('night', { level: 0.7 }); flow(); }, '配牌を開く');
+const got = best.wins ?? [], left = puzzle.wins ? winsLeft(puzzle.wins, got) : 0;
+showScene(left || (puzzle.wins && got.length === puzzle.wins.length) ? [`${story().intro[0]}\n${LEFT(left)}`] : story().intro, puzzle.time, () => { $('overlay').hidden = true; bgm('night', { level: 0.7 }); flow(); }, '配牌を開く');
 }
 const story = () => STORY[loop.truth ? 'truth' : loop.puzzle.id];
 const aim = () => (loop.truth ? loop.puzzle.truth : loop.puzzle);
@@ -308,25 +312,28 @@ const dawned = !!loop.puzzle.truth && goalMet(g, loop.puzzle.truth.goal) && (loo
 if (dawned) loop.truth = true;
 const { puzzle, count, truth } = loop, midnight = puzzle.truth && goalMet(g, { draw: true });
 const ending = loop.ending = dawned ? 'truth' : goalMet(g, puzzle.goal) ? 'clear' : null;
+const win = ending && puzzle.wins ? winOf(g, puzzle.wins) : null;
 if (ending) {
 if (!loop.peeked) {
 const k = bestKey(ending === 'truth' ? { id: 'truth' } : puzzle, loop.level);
 best[k] = Math.min(count, best[k] ?? Infinity);
+if (win) best.wins = [...new Set([...best.wins ?? [], win.id])];
 }
 if (puzzle.truth) best.ended = 1;
 if (dawned) best.dawn = 1;
 if (!puzzle.truth && !puzzle.extra) best.carry = { ...best.carry, [loop.index + 1]: carryOf(g) };
-if (!puzzle.extra) best.reached = Math.max(best.reached ?? 0, Math.min(loop.index + 1, PUZZLES.length - 1));
+if (puzzle.extra) best.extra = Math.max(best.extra ?? 0, loop.index - PUZZLES.length + 1);
+else best.reached = Math.max(best.reached ?? 0, Math.min(loop.index + 1, PUZZLES.length - 1));
 localStorage.setItem(LOOP_KEY, JSON.stringify(best));
 }
 const first = !ending && !knowsRewind();
 if (first) { best.rewound = 1; loop.laps = true; localStorage.setItem(LOOP_KEY, JSON.stringify(best)); }
-loop.answer = truth && ending !== 'clear' ? puzzle.truth.answer : puzzle.answer;
+loop.answer = truth && ending !== 'clear' ? puzzle.truth.answer : win ? win.answer : puzzle.answer;
 $('fx').innerHTML = '';
 const sheet = () => {
-sound(ending === 'truth' ? 'yakuman' : ending ? 'mangan' : 'flip');
+sound(ending === 'truth' || (win && !win.answer) ? 'yakuman' : ending ? 'mangan' : 'flip');
 showSheet(loopEndHtml(g, { ...loop, points: backPoints(g), ending, final: ending && (!!puzzle.truth || !!puzzle.extra),
-answer: ending ? '回答例' : count >= HINT_FROM ? '回答例（以後は記録なし）' : null }));
+win, answer: ending ? (loop.answer ? '回答例' : null) : count >= HINT_FROM ? '回答例（以後は記録なし）' : null }));
 };
 const pages = ending ? null : midnight ? STORY[puzzle.id][goalMet(g, puzzle.truth.goal) ? 'flicker' : 'renchan'] : loop.log.length === 1 ? story().again ?? (first && !puzzle.extra ? AGAIN : null) : null;
 if (!pages) sheet();
@@ -445,13 +452,13 @@ const win = list.find((a) => a.t === 'tsumo' || a.t === 'ron');
 if (win) return toggles.autoWin ? win : null;
 if (g.phase === 'call') return toggles.noCall ? list.at(-1) : null;
 if (list.length === 1) return list[0];
-if (toggles.tsumogiri && g.drawn !== null && !list.some((a) => a.t === 'kyuushu')) return list.find((a) => a.t === 'discard' && a.tile === g.drawn);
+if (toggles.tsumogiri && g.drawn !== null && !list.some((a) => a.t === 'kyuushu' || (a.riichi && !dama))) return list.find((a) => a.t === 'discard' && a.tile === g.drawn);
 return null;
 }
 async function flow(discarded = false) {
 const id = ++run;
 const wait = async (ms, canSkip) => { if (ms > 0) await sleep(ms, canSkip); return id === run; };
-ready = false;
+ready = riichiMode = false;
 for (;;) {
 const p = pace();
 if (seenHand !== g.handNo && g.phase !== 'over') {
@@ -620,6 +627,7 @@ if (a && touch && picked !== a.tile) { picked = a.tile; render(); } else if (a) 
 else if (d.riichi !== undefined) { if (ready) { riichiMode = !riichiMode; render(); } }
 else if (d.toggle) {
 toggles[d.toggle] = !toggles[d.toggle];
+if (d.toggle === 'tsumogiri') dama = ready && legal(g, ME).some((a) => a.riichi);
 if (ready && autoAction(legal(g, ME))) flow(); else if (g.phase === 'end') render(null, true); else render();
 } else if (d.skip !== undefined) { if (scene) scene.at = scene.pages.length - 1; turnPage(); }
 else if (d.page !== undefined) turnPage();
